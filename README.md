@@ -42,7 +42,7 @@
 - **测试**：561 个；`./tools/panel_smoke.js` 做无浏览器渲染回归
 - **下一步（v0.18 / v0.18.1，未开工）**：批 E BYOK 模型接入——provider 注册表 + `trace run` +
   `trace.run/1` 记录 + 兼容性矩阵（[14](aiPcb设计/14-模型接入与BYOK方案.md)、ADR-045/046）；
-  批 G 库扩展契约——外部目录发现 + 作者指南 + 去硬编码（[16](aiPcb设计/16-库扩展方案.md)、ADR-049）
+  批 G 库目录——`trace catalog` + MCP `catalog` + 由目录生成的库表（[16](aiPcb设计/16-库目录方案.md)、ADR-050）
 
 ## 安装（从零开始，30 分钟内落到画布）
 
