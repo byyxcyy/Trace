@@ -128,6 +128,46 @@ class KeyResolutionTest(unittest.TestCase):
         self.assertEqual(model.redact("short", ["abc"]), "short")
 
 
+class SummaryTest(unittest.TestCase):
+    """E0b：doctor --json 的 model 一节（只报事实，不猜、不回显）。"""
+
+    def test_unconfigured_is_all_null(self):
+        self.assertEqual(model.summary(env={}),
+                         {"configured": False, "provider": None, "source": None})
+
+    def test_first_specific_key_in_registry_order(self):
+        # 两把 key 同时在时按注册表顺序取第一家（deepseek → qwen → …）
+        s = model.summary(env={"TRACE_KEY_GLM": "g", "TRACE_KEY_QWEN": "q"})
+        self.assertEqual(s, {"configured": True, "provider": "qwen",
+                             "source": "TRACE_KEY_QWEN"})
+
+    def test_override_has_no_provider(self):
+        # TRACE_MODEL_KEY 不指定家：provider 由 trace run --provider 决定
+        s = model.summary(env={"TRACE_MODEL_KEY": "k"})
+        self.assertEqual(s, {"configured": True, "provider": None,
+                             "source": model.KEY_OVERRIDE})
+
+    def test_specific_key_beats_override(self):
+        s = model.summary(env={"TRACE_KEY_GLM": "g", "TRACE_MODEL_KEY": "k"})
+        self.assertEqual((s["provider"], s["source"]),
+                         ("glm", "TRACE_KEY_GLM"))
+
+    def test_empty_value_counts_as_missing(self):
+        self.assertFalse(model.summary(env={"TRACE_KEY_DEEPSEEK": ""})["configured"])
+
+    def test_broken_registry_is_three_nulls(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = model.summary(env={"TRACE_KEY_DEEPSEEK": SENTINEL},
+                              path=Path(d) / "nope.json")
+        self.assertEqual(s, {"configured": False, "provider": None,
+                             "source": None})
+
+    def test_never_contains_the_key(self):
+        s = model.summary(env={"TRACE_KEY_DEEPSEEK": SENTINEL})
+        self.assertTrue(s["configured"])
+        self.assertNotIn(SENTINEL, json.dumps(s, ensure_ascii=False))
+
+
 class ModelCliTest(unittest.TestCase):
     def test_list_exit_zero_and_marks_missing(self):
         with mock.patch.dict(os.environ, {}, clear=True):

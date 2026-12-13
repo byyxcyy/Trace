@@ -1,10 +1,10 @@
-# 14 · 模型接入与 BYOK（v0.18 批方案 · E0a/E1 已落地）
+# 14 · 模型接入与 BYOK（v0.18 批方案 · E0/E1 已落地）
 
 > 一句话：把「模型在宿主里」补成「模型在宿主**或**自带 key 直连」——
 > provider/model 由用户选、key 由用户持有，Trace 侧只多一层**运行器 + 记录**，
 > 数值路径一条都不新增。
 
-状态（2026-12-13）：**E0a / E1 已落地，E0b / E2–E4 未开工**。查证结论：v0.16.1 之前的「AI 层」只是
+状态（2026-12-13）：**E0a / E0b / E1 已落地，E2–E4 未开工**。查证结论：v0.16.1 之前的「AI 层」只是
 [01 §1](01-总体架构.md) 的边界定义（模型在宿主侧，负责问需求、选拓扑、解释、调工具），
 仓库里**没有任何** LLM 客户端、provider 注册表或 key 处理；`trace mcp` 是 server，
 把工具交给外部宿主，本身不拥有模型（[mcp.py](../trace/service/tracelab/mcp.py)）。
@@ -88,6 +88,20 @@ trace model matrix              → 兼容性矩阵（同一组 case × N 家，
 - `key_env` 允许多个候选（团队共用一份配置时便于改名）；`TRACE_MODEL_KEY` 是
   选中 provider 的统一覆盖。
 - 注册表缺失或 schema 不匹配 → `model list` 报错并指名文件，**不猜默认 provider**。
+
+`doctor --json` 的 `model` 一节（E0b）只回答"配没配、哪家、哪个变量"，不联网、不回显：
+
+```json
+"model": {"configured": true, "provider": "deepseek", "source": "TRACE_KEY_DEEPSEEK"}
+```
+
+- `configured`：有没有能用的 key（`TRACE_MODEL_KEY` 也算）；
+- `provider`：命中的 **provider 专用**变量属于哪家；多把 key 同时在时按注册表顺序
+  取第一家。只有 `TRACE_MODEL_KEY` 时为 `null`——统一覆盖不指定家，用哪家由
+  `--provider` 决定，doctor 不替用户选；
+- `source`：命中的环境变量**名**（不是值）；未配置时是 `false` / `null` / `null`；
+- 注册表读不了同样给三个"没有"（原因由 `trace model list` 点名文件）；doctor 不因此
+  变红——没有模型只影响真机运行，不影响算/仿。
 
 ## 4. 最小运行器（`trace run`）
 
@@ -191,7 +205,7 @@ trace model matrix --cases model/cases --providers all [--out model/runs]
 
 | 步 | 做什么 | 验收 | 失败怎么办 |
 |---|---|---|---|
-| E0 | **注册表 + `trace model list/show/check`**：读 `data/models.json`，`check` 默认离线只查配置，`--probe` 才发一次 `GET /models`（**E0a 注册表+CLI ✅ 2026-12-13；E0b `doctor` 字段待做**） | 无 key 时 `check` exit 3 且点名 **env 变量名**（不点名值）；`doctor --json` 增 `model{configured,provider,source}` 且**人类输出逐字不变**；新增字段会让 38 条快照变化，按新输出重取一次并**逐条 review**（只允许多出 `model` 一节）；哨兵 key 在 list/show/check/doctor/日志全链路 grep 不到 | 若发现要动人类输出 → 停，只加 JSON 字段（与 v0.16 第 1 步同一约束） |
+| E0 | **注册表 + `trace model list/show/check`**：读 `data/models.json`，`check` 默认离线只查配置，`--probe` 才发一次 `GET /models`（**E0a 注册表+CLI ✅ 2026-12-13；E0b `doctor` 字段 ✅ 2026-12-13**，38 条快照重取后只有 2 条 doctor JSON 多一节） | 无 key 时 `check` exit 3 且点名 **env 变量名**（不点名值）；`doctor --json` 增 `model{configured,provider,source}` 且**人类输出逐字不变**；新增字段会让 38 条快照变化，按新输出重取一次并**逐条 review**（只允许多出 `model` 一节）；哨兵 key 在 list/show/check/doctor/日志全链路 grep 不到 | 若发现要动人类输出 → 停，只加 JSON 字段（与 v0.16 第 1 步同一约束） |
 | E1 | **case 格式 + 三条用例 + record 写入**（先不联网：本地 stub provider）——**✅ 2026-12-13**，78 条测试，回归 578 → **656** | stub 返回固定 `tool_calls`，record 逐字段断言；`case.sha256` 稳定；record 里 grep 不到哨兵 key；`out/` 之外落盘 → 三条记录在 `model/runs/stub/` | 若 record 想存完整响应 → 改存 excerpt + hash，别把上下文灌进仓库（已按此做：≤2k excerpt + sha256） |
 | E2 | **运行器真机闭环（1 家）**：`--dry-run` → 真跑 → record | 同一 case 连跑 3 次：确定性产物（元件值/判据/报告 hash）**逐次一致**；工具序列可不同但 `verdict` 一致 | 三次不一致就说明判据钉错了对象 → 把判据收窄到确定性产物 |
 | E3 | **矩阵 + 报告**（2 家起，逐步扩） | `matrix.md` 生成；skip 与 fail 分列；同版本 + 同 case 集合才计数 | 某家协议不通 → 记 skip + reason，不删行 |

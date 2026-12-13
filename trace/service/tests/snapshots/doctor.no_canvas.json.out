@@ -12,6 +12,11 @@
     "version": "3.14.8",
     "executable": "/usr/bin/python3"
   },
+  "model": {
+    "configured": false,
+    "provider": null,
+    "source": null
+  },
   "capabilities": {
     "compute": true,
     "simulate": true,

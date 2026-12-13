@@ -12,6 +12,11 @@
     "version": "3.14.8",
     "executable": "/usr/bin/python3"
   },
+  "model": {
+    "configured": true,
+    "provider": "deepseek",
+    "source": "TRACE_KEY_DEEPSEEK"
+  },
   "capabilities": {
     "compute": true,
     "simulate": true,

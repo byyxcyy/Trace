@@ -119,6 +119,34 @@ def _environ() -> dict:
     return os.environ
 
 
+def summary(*, env: dict | None = None, path: Path | str | None = None) -> dict:
+    """``doctor --json`` 的 ``model`` 一节：只回答"配没配、哪家、哪个变量"。
+
+    规则（不猜用户意图）：
+
+    - 先按注册表顺序找 **provider 专用**变量，命中就报这家与变量名；
+    - 只有 ``TRACE_MODEL_KEY`` 时 ``provider`` 为 ``null``——统一覆盖不指定家，
+      具体用哪家由 ``trace run --provider`` 决定，doctor 不替用户选；
+    - 注册表读不了就是三个"没有"：没有可用的 provider，原因由
+      ``trace model list/check`` 点名文件，doctor 不因此变红（没有模型只影响
+      真机运行，不影响算/仿）。
+
+    返回值**不含 key**，``source`` 只是变量名。
+    """
+    env = env if env is not None else _environ()
+    try:
+        providers = load_providers(path)
+    except ModelError:
+        return {"configured": False, "provider": None, "source": None}
+    for pid, provider in providers.items():
+        for var in provider["key_env"]:
+            if env.get(var):
+                return {"configured": True, "provider": pid, "source": var}
+    if env.get(KEY_OVERRIDE):
+        return {"configured": True, "provider": None, "source": KEY_OVERRIDE}
+    return {"configured": False, "provider": None, "source": None}
+
+
 def check(provider_id: str, *, env: dict | None = None,
           path: Path | str | None = None) -> dict:
     """离线体检：provider 是否存在、key 是否配置。**不联网**。

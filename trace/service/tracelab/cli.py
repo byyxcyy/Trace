@@ -210,8 +210,13 @@ def render_doctor_text(checks: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def doctor_report(checks: list[dict]) -> dict:
-    """把同一份 checks 渲染成 JSON。``ok`` 与退出码同义：没有 ``fail`` 才是 0。"""
+def doctor_report(checks: list[dict], *, model: dict) -> dict:
+    """把同一份 checks 渲染成 JSON。``ok`` 与退出码同义：没有 ``fail`` 才是 0。
+
+    ``model`` 是 :func:`tracelab.model.summary` 的摘要（E0b）：只透出
+    ``configured`` / ``provider`` / ``source`` 三个字段。这里显式重建，防止
+    调用方塞进来的额外字段（尤其是任何形式的 key）混进 JSON——ADR-045。
+    """
     by = {c["id"]: c for c in checks}
 
     def raw(cid: str) -> dict:
@@ -282,6 +287,9 @@ def doctor_report(checks: list[dict]) -> dict:
         "version": __version__,
         "python": {"version": raw("python").get("version"),
                    "executable": raw("python").get("executable")},
+        "model": {"configured": bool(model.get("configured")),
+                  "provider": model.get("provider"),
+                  "source": model.get("source")},
         "capabilities": {
             "compute": not failed("file:", "params", "chips", "ldos"),
             "simulate": bool(ng_raw.get("path")),
@@ -417,7 +425,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     checks = doctor_checks()
-    report = doctor_report(checks)
+    report = doctor_report(checks, model=model.summary())
     if getattr(args, "json", False):
         _dump(report)
     else:

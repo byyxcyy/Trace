@@ -4,11 +4,12 @@
 它不拥有模型、不存 key、不重算数值——工具调用仍落到
 `python -m tracelab.cli <cmd> --json`，与 MCP 同一个入口。
 
-## 现在到哪了（E1，2026-12-13）
+## 现在到哪了（E0b + E1，2026-12-13）
 
 - **已做**：`trace.case/1` 用例格式 + 三条只读用例 + 本地 stub 回放 + `trace.run/1` 记录；
-- **未做**：真机 HTTP 传输（E2）、`trace model matrix`（E3）、`doctor --json` 的 `model`
-  字段（E0b）。所以现在**没有 `--stub` 就不会发网络请求**，会直接报"E2 才接"；
+  `doctor --json` 的 `model{configured,provider,source}`（E0b，人类输出不动）；
+- **未做**：真机 HTTP 传输（E2）、`trace model matrix`（E3）。所以现在**没有 `--stub`
+  就不会发网络请求**，会直接报"E2 才接"；
 - 版本仍是 **0.16.1**（批 E 到 E4 才升 0.18.0）。
 
 ```

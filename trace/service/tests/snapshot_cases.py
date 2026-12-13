@@ -193,6 +193,11 @@ _DAEMON = {"ok": True, "windows": 1, "connector_version": "1.25.2",
            "easyeda_version": "4.1.128", "reason": None}
 _NGSPICE = {"path": "/opt/ngspice", "version": "ngspice-47", "source": "PATH"}
 
+#: E0b：model 一节用固定桩，快照不随开发机的环境变量漂移
+_MODEL = {"configured": True, "provider": "deepseek",
+          "source": "TRACE_KEY_DEEPSEEK"}
+_MODEL_NONE = {"configured": False, "provider": None, "source": None}
+
 
 def _doctor_checks(variant: str) -> list[dict]:
     params = SimpleNamespace(
@@ -220,10 +225,11 @@ def _doctor_checks(variant: str) -> list[dict]:
 
 def _run_doctor(variant: str, as_json: bool) -> tuple[int, str, str]:
     checks = _doctor_checks(variant)
+    model = _MODEL if variant == "full" else _MODEL_NONE
     if as_json:
-        payload = json.dumps(cli.doctor_report(checks), ensure_ascii=False,
-                             indent=2)
-        return (0 if cli.doctor_report(checks)["ok"] else 1), payload + "\n", ""
+        report = cli.doctor_report(checks, model=model)
+        payload = json.dumps(report, ensure_ascii=False, indent=2)
+        return (0 if report["ok"] else 1), payload + "\n", ""
     return (0 if all(c["status"] != "fail" for c in checks) else 1), \
         cli.render_doctor_text(checks) + "\n", ""
 

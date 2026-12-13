@@ -146,12 +146,13 @@ trace/
 │  ├─ margins.py             余量榜：判据 → 归一化余量 + 每判据的警戒阈值
 │  ├─ panel.py               面板状态：求解+扫频+MC+余量+候选+溯源（复用 CLI 编排）
 │  ├─ mcp.py                 MCP stdio 服务：工具 schema 由拓扑声明生成，只转发 CLI --json
+│  ├─ model.py               批 E·E0：provider 注册表 / 密钥解析 / doctor 摘要（key 只读 env、不回显）
 │  ├─ case.py                批 E·E1：trace.case/1 用例校验 + 语义 sha256
 │  ├─ runner.py              批 E·E1：stub 运行器 + trace.run/1 记录（真机传输是 E2）
 │  ├─ eext.py                打包 .eext：面板内联（同源）、版本注入、只读白名单、确定性 zip
 │  └─ cli.py                 solve / simulate / xcheck / layout / deck / params / reconcile / mcp / model / run / panel / eext / doctor / serve
 ├─ panel/                    面板前端（无构建步骤：index.html + panel.js + panel.css）
-└─ service/tests/            回归测试（656 个；无 ngspice/node/EDA 时相关集成测试自动跳过）
+└─ service/tests/            回归测试（667 个；无 ngspice/node/EDA 时相关集成测试自动跳过）
 ```
 
 ## 命令
@@ -234,9 +235,10 @@ curl -s -X POST localhost:8765/solve -d '{"topo":"rc_lpf","fc":"1k","rs":"1k","r
 # 打包 .eext（v0.9）：面板前端内联成同源页面；确定性的字节，版本从 __version__ 注入
 bin/trace mcp --list                  # MCP 工具清单（schema 由拓扑声明生成）
 
-# 批 E·E1：provider 配置体检（离线；key 只从环境变量读）
+# 批 E·E0：provider 配置体检（离线；key 只从环境变量读）
 bin/trace model list
 bin/trace model check deepseek         # 没 export 时 exit 3，只点名变量名
+bin/trace doctor --json                # 含 model{configured,provider,source}；文本输出不变
 
 # 批 E·E1：按 case 跑一次（--stub 本地回放，不联网）；记录落到 model/runs/<provider>/
 bin/trace run --case model/cases/rc_lpf_1k.json \
@@ -373,6 +375,8 @@ E1 把「选 provider → 调工具 → 落 record」先钉在**不联网**的�
 顺序返回 `tool_calls`，运行器把每一步落成真实的
 `python -m tracelab.cli <cmd> --json` 子进程，再写 `trace.run/1` 记录。
 **真机 HTTP 传输是 E2**——现在没有 `--stub` 会直接报"E2 才接"，不会偷偷发请求。
+`doctor --json` 另报 `model{configured,provider,source}`（E0b）：只回答 key 配没配、
+来自哪个变量名，不联网、不回显；人类输出一字不变。
 
 ```bash
 # 三条只读用例：算 / 判 / 查（rc_lpf / divider / ldo）
@@ -561,9 +565,9 @@ eext/                       ── bin/trace eext ──>  dist/trace-panel-<版
   EN 接法（`--en-mode vin|ext`）、MCP stdio 服务（`trace mcp`，schema 由声明生成）、
   100nF 缺曲线料换成同规格 Samsung C1591（曲线 11/11）；561 个测试通过
 - [x] v0.18 批 E（进行中，版本仍 0.16.1）：E0a provider 注册表 + `trace model list/show/check`；
+  E0b `doctor --json` 的 `model{configured,provider,source}`（人类输出逐字不变）；
   E1 `trace.case/1` + 三条只读用例 + 本地 stub + `trace.run/1` 记录（`model/runs/stub/`）；
-  656 个测试通过。余下 E0b（`doctor --json` 的 `model`）、E2（单家真机）、
-  E3（矩阵）、E4（文档收口 → 0.18.0）
+  667 个测试通过。余下 E2（单家真机）、E3（矩阵）、E4（文档收口 → 0.18.0）
 - [ ] 画布事件联动（`eda.pcb_Event` / 编辑事件 → 面板重算）
 - [ ] 导线级路由（当前用网络标签连接）；多页落图
 - [ ] `easyeda sch netlist --type spice` 真实导出接入（宿主修复前用画布 deck 替代）

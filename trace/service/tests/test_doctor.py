@@ -51,6 +51,10 @@ DAEMON = {"ok": True, "windows": 1, "connector_version": "1.25.2",
           "easyeda_version": "4.1.128", "reason": None}
 NGSPICE = {"path": "/opt/ngspice", "version": "ngspice-47", "source": "PATH"}
 
+#: E0b：doctor --json 的 model 一节（真实值由 model.summary() 探测）
+MODEL = {"configured": True, "provider": "deepseek", "source": "TRACE_KEY_DEEPSEEK"}
+MODEL_NONE = {"configured": False, "provider": None, "source": None}
+
 EXPECTED = (
     "✓ python                         3.14.8\n"
     f"✓ trace                          {__version__}\n"
@@ -92,7 +96,7 @@ class TestDoctorText(unittest.TestCase):
     def test_text_is_the_same_builder_as_json(self):
         changed = _checks(params=_params({**STATS, "with_esr": 11, "with_esr_status": True}))
         self.assertIn("11/11 只电容有 ESR 曲线", cli.render_doctor_text(changed))
-        report = cli.doctor_report(changed)
+        report = cli.doctor_report(changed, model=MODEL)
         self.assertEqual(report["params"]["with_esr"], 11)
 
     def test_missing_easyeda_hides_the_daemon_line(self):
@@ -106,7 +110,7 @@ class TestDoctorText(unittest.TestCase):
 
 class TestDoctorJson(unittest.TestCase):
     def test_schema_and_sections(self):
-        report = cli.doctor_report(_checks())
+        report = cli.doctor_report(_checks(), model=MODEL)
         self.assertEqual(report["schema"], "trace.doctor/1")
         self.assertTrue(report["ok"])
         self.assertEqual(report["capabilities"],
@@ -128,7 +132,7 @@ class TestDoctorJson(unittest.TestCase):
         report = cli.doctor_report(_checks(
             easyeda={"path": None, "source": None, "version": None,
                      "reason": "未找到 easyeda CLI（画布读写需要）", "configured": False},
-            daemon=None))
+            daemon=None), model=MODEL_NONE)
         self.assertIsNone(report["easyeda"]["path"])
         self.assertIsNone(report["easyeda"]["version"])
         self.assertTrue(report["easyeda"]["reason"])
@@ -143,7 +147,7 @@ class TestDoctorJson(unittest.TestCase):
         self.assertIsNone(probe["path"])
         checks = _checks(easyeda=probe, daemon=None)
         self.assertEqual(checks[-2]["status"], "fail")
-        report = cli.doctor_report(checks)
+        report = cli.doctor_report(checks, model=MODEL_NONE)
         self.assertFalse(report["ok"])
         self.assertTrue(report["easyeda"]["configured"])
         self.assertIn("EASYEDA_BIN", report["easyeda"]["reason"])
@@ -172,6 +176,53 @@ class TestDoctorJson(unittest.TestCase):
         self.assertEqual(code, 0)
         payload = json.loads(out.getvalue())
         self.assertEqual(payload["schema"], "trace.doctor/1")
+
+    def test_model_section_is_exactly_three_fields(self):
+        # E0b 的契约：只多 model 一节，节内只有这三个字段
+        report = cli.doctor_report(_checks(), model=MODEL)
+        self.assertEqual(report["model"], MODEL)
+        self.assertEqual(list(report["model"]),
+                         ["configured", "provider", "source"])
+
+    def test_model_section_cannot_carry_a_key(self):
+        # 就算调用方塞了别的字段，doctor_report 也只重建三个——ADR-045 的兜底
+        report = cli.doctor_report(_checks(), model={**MODEL, "key": "sk-LEAK"})
+        self.assertNotIn("sk-LEAK", json.dumps(report, ensure_ascii=False))
+
+    def test_model_configured_does_not_touch_human_text_or_exit(self):
+        # E0b 的红线：人类输出逐字不变，ok/退出码也不受模型配置影响
+        checks = _checks()
+        with mock.patch.dict(os.environ, {"TRACE_KEY_DEEPSEEK": "sk-x"},
+                             clear=True), \
+                mock.patch.object(cli, "doctor_checks", lambda: checks):
+            out = StringIO()
+            with redirect_stdout(out):
+                code = cli.cmd_doctor(SimpleNamespace(json=False, cmd="doctor"))
+            self.assertEqual(code, 0)
+            self.assertEqual(out.getvalue().rstrip("\n"), EXPECTED)
+
+            out = StringIO()
+            with redirect_stdout(out):
+                code = cli.cmd_doctor(SimpleNamespace(json=True, cmd="doctor"))
+        payload = json.loads(out.getvalue())
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["model"],
+                         {"configured": True, "provider": "deepseek",
+                          "source": "TRACE_KEY_DEEPSEEK"})
+
+    def test_sentinel_key_never_appears_in_doctor_json(self):
+        sentinel = "sk-SENTINEL-0123456789abcdef"
+        checks = _checks()
+        with mock.patch.dict(os.environ, {"TRACE_KEY_DEEPSEEK": sentinel},
+                             clear=True), \
+                mock.patch.object(cli, "doctor_checks", lambda: checks):
+            out = StringIO()
+            with redirect_stdout(out):
+                cli.cmd_doctor(SimpleNamespace(json=True, cmd="doctor"))
+        payload = json.loads(out.getvalue())
+        self.assertTrue(payload["model"]["configured"])
+        self.assertEqual(payload["model"]["source"], "TRACE_KEY_DEEPSEEK")
+        self.assertNotIn(sentinel, out.getvalue())
 
 
 class TestResolveEasyeda(unittest.TestCase):
