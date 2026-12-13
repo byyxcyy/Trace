@@ -12,8 +12,9 @@ import math
 import sys
 from pathlib import Path
 
-from . import (__version__, binding, canvas, design, kernel, model, netlist,
-               playbook, reconcile, report, simulate, spice, units, xcheck)
+from . import (__version__, binding, canvas, case, design, kernel, model,
+               netlist, playbook, reconcile, report, runner, simulate, spice,
+               units, xcheck)
 from .chips import ChipError, ChipTable, LdoTable
 from .params import DATA_ROOT, ParamError, ParamTable
 from .topologies import REGISTRY
@@ -346,6 +347,72 @@ def cmd_model(args: argparse.Namespace) -> int:
         mark = "✓" if r["configured"] else "✗"
         print(f"{mark} {r['id']}  {r['name']}  {r['base_url']}")
     return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    """按 case 跑一次模型（E1 只有本地 stub；真机传输是 E2）。"""
+    case_file = Path(args.case)
+    spec = case.load(case_file)
+
+    if args.stub:
+        if args.provider and args.provider != runner.STUB_PROVIDER["id"]:
+            raise runner.RunError(
+                f"--stub 是本地回放，不能配 --provider {args.provider}；"
+                "要真机跑请在 E2 去掉 --stub")
+        provider = runner.STUB_PROVIDER
+        transport = runner.StubTransport(args.stub)
+        model_id = args.model or transport.model
+    else:
+        if not args.provider:
+            raise runner.RunError(
+                "真机运行需要 --provider <id> --model <model>；"
+                "E1 本地验证用 --stub <文件>（不联网）")
+        provider = model.get_provider(args.provider)
+        if not args.model:
+            raise runner.RunError("真机运行需要 --model（不白名单，原样透传）")
+        model_id = args.model
+        transport = None
+
+    max_steps = spec["max_steps"] if args.max_steps is None else args.max_steps
+    timeout = spec["timeout_s"] if args.timeout is None else args.timeout
+    runner.validate_limits(max_steps, timeout)
+
+    if args.dry_run:
+        _dump(runner.request_preview(spec, provider, model_id, max_steps, timeout))
+        print("dry-run：不发网络、不写 record", file=sys.stderr)
+        return 0
+
+    if transport is None:
+        raise runner.RunError(
+            "真机传输在 E2 才接（本步不联网）；现在请用 --stub <文件>，"
+            "或 --dry-run 先看要发的请求")
+
+    record, path = runner.run_case(
+        spec, case_file=case_file, provider=provider, model_id=model_id,
+        transport=transport, max_steps=max_steps, timeout=timeout,
+        record_root=args.record_dir, record_path=args.record)
+
+    if args.json:
+        _dump(record)
+        return 0 if record["verdict"]["status"] in ("pass", "skip") else 2
+
+    status = record["verdict"]["status"]
+    label = {"pass": "✅ 通过", "fail": "❌ 不通过",
+             "skip": "— 不可评估"}[status]
+    print(f"case     {record['case']['name']}  "
+          f"sha256 {record['case']['sha256'][:12]}…")
+    print(f"provider {record['provider']['id']}  model {record['model']['id']}")
+    for step in record["steps"]:
+        print(f"step {step['n']}  {step['tool']}  "
+              f"exit {step['exit']}  {step['ms']}ms")
+    for line in record["verdict"]["criteria"]:
+        print(f"  {line}")
+    print(f"判据 {label}")
+    for reason in record["verdict"]["reasons"]:
+        if status != "pass":
+            print(f"  - {reason}", file=sys.stderr)
+    print(f"record {path}")
+    return 0 if status in ("pass", "skip") else 2
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -1467,6 +1534,28 @@ def build_parser() -> argparse.ArgumentParser:
     pch.add_argument("--json", action="store_true")
     pm.set_defaults(func=cmd_model)
 
+    prun = sub.add_parser("run",
+                          help="按 case 跑一次模型（E1：--stub 本地回放，不联网）")
+    prun.add_argument("--case", required=True, help="用例文件（schema trace.case/1）")
+    prun.add_argument("--provider", default=None,
+                      help="provider id（真机用；--stub 时只能是 stub）")
+    prun.add_argument("--model", default=None,
+                      help="model id：原样透传、不白名单（--stub 时默认 stub-1）")
+    prun.add_argument("--stub", default=None,
+                      help="本地 stub 响应文件（schema trace.stub/1）；给了就不联网")
+    prun.add_argument("--max-steps", type=int, default=None,
+                      help="覆盖 case 的 max_steps（1..32）")
+    prun.add_argument("--timeout", type=float, default=None,
+                      help="覆盖 case 的 timeout_s（秒）")
+    prun.add_argument("--record-dir", default=None,
+                      help="记录根目录（默认 trace/model/runs；其下按 provider 分目录）")
+    prun.add_argument("--record", default=None,
+                      help="显式记录文件路径（与 --record-dir 只能给一个）")
+    prun.add_argument("--dry-run", action="store_true",
+                      help="只建 messages + 打印请求（脱敏、不发网络、不写 record）")
+    prun.add_argument("--json", action="store_true", help="输出 trace.run/1 记录")
+    prun.set_defaults(func=cmd_run)
+
     for name, help_text in (("solve", "给定指标反解元件值"),
                             ("simulate", "AC 扫频 + 容差包络 + Monte Carlo"),
                             ("xcheck", "解析法 vs ngspice 对拍（阶段 2）"),
@@ -1656,6 +1745,12 @@ def main(argv: list[str] | None = None) -> int:
     except model.ModelError as exc:
         print(f"✗ {exc}", file=sys.stderr)
         return 2
+    except case.CaseError as exc:
+        print(f"✗ 用例错误: {exc}", file=sys.stderr)
+        return 2
+    except runner.RunError as exc:
+        print(f"✗ 运行失败: {exc}", file=sys.stderr)
+        return 3
     except ParamError as exc:
         print(f"✗ 参数表错误: {exc}", file=sys.stderr)
         return 2

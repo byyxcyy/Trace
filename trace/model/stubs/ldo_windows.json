@@ -1,0 +1,35 @@
+{
+  "schema": "trace.stub/1",
+  "note": "E1 回放：只调一次 solve_ldo_stability（ESR 1Hz 越界），然后结束。",
+  "model": "stub-1",
+  "responses": [
+    {
+      "model": "stub-1",
+      "finish_reason": "tool_calls",
+      "usage": {"prompt_tokens": 210, "completion_tokens": 30},
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_ldo_1",
+            "type": "function",
+            "function": {
+              "name": "solve_ldo_stability",
+              "arguments": "{\"part\": \"C2867572\", \"vin\": 5, \"iout\": 0.5, \"ta\": 25, \"cout_part\": \"C15850\", \"esr_freq\": 1}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "model": "stub-1",
+      "finish_reason": "stop",
+      "usage": {"prompt_tokens": 300, "completion_tokens": 24},
+      "message": {
+        "role": "assistant",
+        "content": "已调用 solve_ldo_stability；稳定性与 ESR 窗口结论见工具返回，缺数据处标记为不可评估。"
+      }
+    }
+  ]
+}

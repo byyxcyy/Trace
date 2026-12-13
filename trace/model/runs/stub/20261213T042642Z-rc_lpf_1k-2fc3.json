@@ -1,0 +1,60 @@
+{
+  "schema": "trace.run/1",
+  "run_id": "20261213T042642Z-rc_lpf_1k-2fc3",
+  "case": {
+    "name": "rc_lpf_1k",
+    "file": "model/cases/rc_lpf_1k.json",
+    "sha256": "3cacdd967772c2f9d73396bbc1cf2038afdff34adeb86df3a1808b0cc4562be4"
+  },
+  "provider": {
+    "id": "stub",
+    "protocol": "stub",
+    "base_url": "local://stub"
+  },
+  "model": {
+    "id": "stub-1",
+    "version_reported": "stub-1",
+    "source": "response.model"
+  },
+  "steps": [
+    {
+      "n": 1,
+      "tool": "solve_rc_lpf",
+      "args": {
+        "fc": 1000,
+        "rs": 100,
+        "rl": 1000000
+      },
+      "exit": 0,
+      "result_sha256": "2fd223e49dfa8b8d36ea1c3b6588d3dbb6d43d2baa5cde348560450b62b17df6",
+      "ms": 127
+    }
+  ],
+  "artifacts": [],
+  "verdict": {
+    "status": "pass",
+    "criteria": [
+      "✓ exit == 0",
+      "✓ topology: rc_lpf == rc_lpf",
+      "✓ feasibility: ok == ok",
+      "✓ fc_target_hz: 1000 == 1000",
+      "✓ fc_actual_hz: 999.231 ≈ 1000（|差| 0.769，容差 0.02 相对）",
+      "✓ R_human: 4.75kΩ == 4.75kΩ",
+      "✓ C_human: 33nF == 33nF",
+      "✓ 报告含小节 '## 判据'",
+      "✓ 报告含小节 '## 未覆盖项（本版不建模）'"
+    ],
+    "reasons": []
+  },
+  "response": {
+    "excerpt": "已调用 solve_rc_lpf；元件值与判据结论见工具返回的结构化结果，未覆盖项见报告。",
+    "sha256": "57b1ae54dc8b17aec7eeea69da802275903c0b1b1424286b846ea9b0b6e3faff"
+  },
+  "usage": {
+    "prompt_tokens": 440,
+    "completion_tokens": 44,
+    "reported": true
+  },
+  "trace_version": "0.16.1",
+  "started_at": "2026-12-13T04:26:42Z"
+}

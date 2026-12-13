@@ -291,9 +291,13 @@ def _run_cli(cmd: str, argv: list[str]) -> dict:
     return {"exitCode": proc.returncode, "data": data}
 
 
-def call_tool(name: str, args: dict | None = None,
-              registry=None) -> dict:
-    """执行一个工具：返回 MCP 的 content 块（失败抛 :class:`ToolError`）。"""
+def execute_tool(name: str, args: dict | None = None,
+                 registry=None) -> dict:
+    """执行一个工具，返回 ``{exitCode, data}``（失败抛 :class:`ToolError`）。
+
+    这是 MCP ``tools/call`` 与批 E 运行器共用的唯一执行入口：两边都只做
+    "参数校验 + 起 CLI 子进程"，不各自重算数值。
+    """
     args = dict(args or {})
     tools = {t["name"]: t for t in build_tools(registry)}
     if name not in tools:
@@ -303,7 +307,13 @@ def call_tool(name: str, args: dict | None = None,
     if extra:
         raise ToolError(f"{name} 不认识的参数 {extra}；可用: {sorted(allowed)}")
     cmd, argv = _argv_for_tool(name, args)
-    payload = _run_cli(cmd, argv)
+    return _run_cli(cmd, argv)
+
+
+def call_tool(name: str, args: dict | None = None,
+              registry=None) -> dict:
+    """执行一个工具：返回 MCP 的 content 块（失败抛 :class:`ToolError`）。"""
+    payload = execute_tool(name, args, registry)
     return {
         "content": [{"type": "text",
                      "text": json.dumps(payload, ensure_ascii=False)}],

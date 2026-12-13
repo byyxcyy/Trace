@@ -1,0 +1,19 @@
+{
+  "schema": "trace.case/1",
+  "name": "ldo_windows",
+  "note": "查表 + 窗口判据 + 不可评估路径：ESR 取 1Hz，落在 C15850 曲线覆盖范围外，必须报 not_evaluated 且 esr_ohm=null。",
+  "prompt": "TLV76733DRVT（C2867572）在 Vin=5V、Iout=0.5A、Ta=25℃ 下，用 C15850 做输出电容，ESR 取 1Hz 工作点，判断稳定性。缺数据时必须报 not_evaluated，不许编数字。用 solve_ldo_stability 工具求解（part=C2867572, vin=5, iout=0.5, ta=25, cout_part=C15850, esr_freq=1）。",
+  "allow_write": false,
+  "max_steps": 8,
+  "timeout_s": 120,
+  "expect": {
+    "exit": 0,
+    "tool": "solve_ldo_stability",
+    "json": {
+      "topology": {"eq": "ldo_stability"},
+      "stability": {"eq": "not_evaluated"},
+      "esr_status": {"eq": "not_evaluated"},
+      "esr_ohm": {"eq": null}
+    }
+  }
+}

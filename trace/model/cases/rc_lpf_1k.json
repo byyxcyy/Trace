@@ -1,0 +1,24 @@
+{
+  "schema": "trace.case/1",
+  "name": "rc_lpf_1k",
+  "note": "算 + 判：1 kHz RC 低通。fc 的 2% 是设计指标（不是实测值）；报告小节检查覆盖“未覆盖项”。",
+  "prompt": "设计一个 1 kHz RC 低通，Rs=100Ω，Rl=1MΩ。用 solve_rc_lpf 工具求解（fc=1000, rs=100, rl=1000000），给出元件值与判据结论，并说明本版未覆盖哪些项。",
+  "allow_write": false,
+  "max_steps": 8,
+  "timeout_s": 120,
+  "expect": {
+    "exit": 0,
+    "tool": "solve_rc_lpf",
+    "json": {
+      "topology": {"eq": "rc_lpf"},
+      "feasibility": {"eq": "ok"},
+      "fc_target_hz": {"eq": 1000},
+      "fc_actual_hz": {"tol": 0.02, "target": 1000},
+      "R_human": {"eq": "4.75kΩ"},
+      "C_human": {"eq": "33nF"}
+    },
+    "report": {
+      "sections": ["## 判据", "## 未覆盖项（本版不建模）"]
+    }
+  }
+}

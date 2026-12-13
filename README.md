@@ -39,10 +39,12 @@
 - **拓扑声明化（v0.17 批 A 第 0–3 步，版本仍 0.16.1）**：拓扑 = 声明 + 模块；四份声明写全
   `inputs`/`outputs`/`parts`/`circuit`/`capabilities`，9 项能力与适配器逐项核对；CLI 与面板
   尚未由声明生成（A4/B1），38 条 CLI 快照仍逐字不变
-- **测试**：561 个；`./tools/panel_smoke.js` 做无浏览器渲染回归
+- **测试**：656 个；`./tools/panel_smoke.js` 做无浏览器渲染回归
 - **进行中（v0.18）**：批 E BYOK 模型接入——E0a 已落地（`data/models.json` + `trace model`
-  list/show/check，key 只读环境变量）；余下 E0b `doctor` 字段、`trace run`、`trace.run/1`
-  记录、兼容性矩阵（[14](aiPcb设计/14-模型接入与BYOK方案.md)、ADR-045/046）
+  list/show/check，key 只读环境变量）；E1 已落地（`trace.case/1` 三条只读用例 +
+  本地 stub 运行器 + `trace.run/1` 记录，落在 `model/runs/`、不入 `out/`）；
+  余下 E0b `doctor` 字段、E2 单家真机、E3 兼容性矩阵
+  （[14](aiPcb设计/14-模型接入与BYOK方案.md)、ADR-045/046）
 - **未开工（v0.18.1）**：批 G 库目录——`trace catalog` + MCP `catalog` + 由目录生成的库表
   （[16](aiPcb设计/16-库目录方案.md)、ADR-050）
 
@@ -82,6 +84,10 @@ cd trace
 
 # 偏压曲线（厂商数值 → C/C0）
 ./bin/trace params bias C19702 --voltage 5
+
+# 模型接入（批 E·E1：本地 stub，不联网；真机在 E2）；记录落 model/runs/stub/
+./bin/trace run --case model/cases/rc_lpf_1k.json \
+    --stub model/stubs/rc_lpf_1k.json
 
 # 从画布 connectivity 生成 deck，并与模型 deck 结构核对（页必须是已落图的那页）
 ./bin/trace deck --topo rc_lpf --fc 1.45k --rs 100 --rl 1M \

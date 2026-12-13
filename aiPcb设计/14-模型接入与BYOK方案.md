@@ -1,10 +1,10 @@
-# 14 · 模型接入与 BYOK（v0.18 批方案 · 待开工）
+# 14 · 模型接入与 BYOK（v0.18 批方案 · E0a/E1 已落地）
 
 > 一句话：把「模型在宿主里」补成「模型在宿主**或**自带 key 直连」——
 > provider/model 由用户选、key 由用户持有，Trace 侧只多一层**运行器 + 记录**，
 > 数值路径一条都不新增。
 
-状态（2026-12-13）：**方案，未开工**。查证结论：v0.16.1 之前的「AI 层」只是
+状态（2026-12-13）：**E0a / E1 已落地，E0b / E2–E4 未开工**。查证结论：v0.16.1 之前的「AI 层」只是
 [01 §1](01-总体架构.md) 的边界定义（模型在宿主侧，负责问需求、选拓扑、解释、调工具），
 仓库里**没有任何** LLM 客户端、provider 注册表或 key 处理；`trace mcp` 是 server，
 把工具交给外部宿主，本身不拥有模型（[mcp.py](../trace/service/tracelab/mcp.py)）。
@@ -13,6 +13,10 @@
 
 本文只写「要补什么、怎么验收」。**未实现的部分不写成已完成**（ADR-036 同一把尺子）；
 版本归属见 [08](08-路线图.md) 批 E。
+
+E1 的落地口径（2026-12-13）：case / stub / record 三件已实现并入库，
+但**运行器只有本地 stub 传输**；真机 HTTP 是 E2。没有 `--stub` 时 `trace run`
+直接以 exit 3 报"E2 才接"，不会偷偷联网。
 
 ## 0. 结论先行
 
@@ -45,7 +49,8 @@
 ```
 trace model list|show|check     → provider 注册表与配置体检（离线）
 trace run --case ... --provider ... --model ...  → 最小运行器（工具调用循环）
-model/runs/<provider>/*.json    → trace.run/1 记录（可重放）
+model/cases/*.json              → trace.case/1 用例（E1）
+model/runs/<provider>/*.json    → trace.run/1 记录（可重放；E1 先落 stub）
 trace model matrix              → 兼容性矩阵（同一组 case × N 家，产出 md/json）
 ```
 
@@ -89,6 +94,9 @@ trace model matrix              → 兼容性矩阵（同一组 case × N 家，
 ```
 trace run --case model/cases/rc_lpf_1k.json --provider deepseek --model deepseek-chat
           [--max-steps 8] [--timeout 120] [--record-dir model/runs] [--dry-run]
+
+# E1 只有本地 stub 传输（不联网）；真机 HTTP 在 E2
+trace run --case model/cases/rc_lpf_1k.json --stub model/stubs/rc_lpf_1k.json
 ```
 
 循环：`messages → POST /chat/completions（tools=工具清单）→ tool_calls → 执行 CLI 子命令
@@ -98,6 +106,7 @@ trace run --case model/cases/rc_lpf_1k.json --provider deepseek --model deepseek
 - 工具执行统一 `python -m tracelab.cli <cmd> --json`，退出码 2（无解）作为**结构化结果**回填，
   不是运行器故障（ADR-043 同义）；
 - `--dry-run` 只建 messages + 打印将要发的请求（脱敏后），**不发网络**；
+  E1 已可对真 provider 做 dry-run（不要求 key）；没有 `--stub` 的真跑在 E2 之前直接 exit 3；
 - 退出码：`0` 通过或 skip、`2` 判据不过、`3` 环境/协议错（缺 key、连不上、响应不是 JSON）。
   **不新增退出码**——skill 里只教了 0/2/3。
 
@@ -132,25 +141,37 @@ trace run --case model/cases/rc_lpf_1k.json --provider deepseek --model deepseek
 {
   "schema": "trace.case/1",
   "name": "rc_lpf_1k",
+  "note": "给人看的说明；进 hash，不参与判据",
   "prompt": "设计一个 1 kHz RC 低通，Rs=100Ω，Rl=1MΩ，给出元件值与判据结论。",
   "allow_write": false,
   "max_steps": 8,
   "timeout_s": 120,
   "expect": {
     "exit": 0,
-    "json": {"fc_hz": {"tol": 0.02}, "topology": {"eq": "rc_lpf"}},
-    "report": {"sections": ["criteria", "assumptions", "not_covered"]}
+    "tool": "solve_rc_lpf",
+    "json": {"fc_actual_hz": {"tol": 0.02, "target": 1000},
+             "topology": {"eq": "rc_lpf"}},
+    "report": {"sections": ["## 判据", "## 未覆盖项（本版不建模）"]}
   }
 }
 ```
+
+`tol` 必须带 `target`（"2% 以内"没有参照物就不是判据）；`expect.tool` 指定核对
+哪个工具的**最后一次**调用，不写就核对最后一次工具调用。实现在
+[case.py](../trace/service/tracelab/case.py) 与 [runner.py](../trace/service/tracelab/runner.py)，
+字段与 matcher 的完整清单见 [trace/model/README.md](../trace/model/README.md)。
 
 首批三条，全部只读、覆盖"算 / 判 / 查"：
 
 | case | 考什么 | 预期 |
 |---|---|---|
-| `rc_lpf_1k` | 求解 + 取整 + 判据 | `fc_hz` 在 2% 内；报告含未覆盖项 |
-| `divider_5v_3v3` | 分压 + 真实料绑定 | 输出落在 E24 组合上；`ratio_err` ≤1% |
-| `ldo_windows` | 查表 + 窗口判据 + 不可评估路径 | 缺曲线时应报 `not_evaluated`，**不许编数字** |
+| `rc_lpf_1k` | 求解 + 取整 + 判据 | `fc_actual_hz` 在 2% 内；报告含 `## 判据` 与未覆盖项 |
+| `divider_5v_3v3` | 分压 + 真实料绑定 | R1 绑真实料，R2 按声明默认的 **E96** 反解；`vout_error_pct` 在 ±1 内 |
+| `ldo_windows` | 查表 + 窗口判据 + 不可评估路径 | ESR 频点落在曲线外时报 `stability/esr_status=not_evaluated`、`esr_ohm=null`，**不许编数字** |
+
+> 2026-12-13 校正：原表写"落在 E24 / `ratio_err`"与实现不符——分压声明默认
+> **E96**（[divider.json](../trace/data/topologies/divider.json) 的 `r_series`），
+> 工具返回字段是 `vout_error_pct`，不是 `ratio_err`。用例按实际契约写，不改产品默认值。
 
 这三条同时充当回归用例与跨厂商兼容性样例——一份素材，两处用途。
 
@@ -170,8 +191,8 @@ trace model matrix --cases model/cases --providers all [--out model/runs]
 
 | 步 | 做什么 | 验收 | 失败怎么办 |
 |---|---|---|---|
-| E0 | **注册表 + `trace model list/show/check`**：读 `data/models.json`，`check` 默认离线只查配置，`--probe` 才发一次 `GET /models` | 无 key 时 `check` exit 3 且点名 **env 变量名**（不点名值）；`doctor --json` 增 `model{configured,provider,source}` 且**人类输出逐字不变**；新增字段会让 38 条快照变化，按新输出重取一次并**逐条 review**（只允许多出 `model` 一节）；哨兵 key 在 list/show/check/doctor/日志全链路 grep 不到 | 若发现要动人类输出 → 停，只加 JSON 字段（与 v0.16 第 1 步同一约束） |
-| E1 | **case 格式 + 三条用例 + record 写入**（先不联网：本地 stub provider） | stub 返回固定 `tool_calls`，record 逐字段断言；`case.sha256` 稳定；record 里 grep 不到哨兵 key；`out/` 之外落盘 | 若 record 想存完整响应 → 改存 excerpt + hash，别把上下文灌进仓库 |
+| E0 | **注册表 + `trace model list/show/check`**：读 `data/models.json`，`check` 默认离线只查配置，`--probe` 才发一次 `GET /models`（**E0a 注册表+CLI ✅ 2026-12-13；E0b `doctor` 字段待做**） | 无 key 时 `check` exit 3 且点名 **env 变量名**（不点名值）；`doctor --json` 增 `model{configured,provider,source}` 且**人类输出逐字不变**；新增字段会让 38 条快照变化，按新输出重取一次并**逐条 review**（只允许多出 `model` 一节）；哨兵 key 在 list/show/check/doctor/日志全链路 grep 不到 | 若发现要动人类输出 → 停，只加 JSON 字段（与 v0.16 第 1 步同一约束） |
+| E1 | **case 格式 + 三条用例 + record 写入**（先不联网：本地 stub provider）——**✅ 2026-12-13**，78 条测试，回归 578 → **656** | stub 返回固定 `tool_calls`，record 逐字段断言；`case.sha256` 稳定；record 里 grep 不到哨兵 key；`out/` 之外落盘 → 三条记录在 `model/runs/stub/` | 若 record 想存完整响应 → 改存 excerpt + hash，别把上下文灌进仓库（已按此做：≤2k excerpt + sha256） |
 | E2 | **运行器真机闭环（1 家）**：`--dry-run` → 真跑 → record | 同一 case 连跑 3 次：确定性产物（元件值/判据/报告 hash）**逐次一致**；工具序列可不同但 `verdict` 一致 | 三次不一致就说明判据钉错了对象 → 把判据收窄到确定性产物 |
 | E3 | **矩阵 + 报告**（2 家起，逐步扩） | `matrix.md` 生成；skip 与 fail 分列；同版本 + 同 case 集合才计数 | 某家协议不通 → 记 skip + reason，不删行 |
 | E4 | **文档收口** → 0.18.0 | README 增"模型与 key"节（写清 env 名、不落盘）；[12](12-AI接入与分发方案.md) 边界更新；`model` 一节进 [05](05-工具链与EDA协同.md) 的入口表 | 走不通就不升版本（同 v0.16 第 7 步） |

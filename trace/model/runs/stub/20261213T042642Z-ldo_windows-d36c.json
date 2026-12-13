@@ -1,0 +1,59 @@
+{
+  "schema": "trace.run/1",
+  "run_id": "20261213T042642Z-ldo_windows-d36c",
+  "case": {
+    "name": "ldo_windows",
+    "file": "model/cases/ldo_windows.json",
+    "sha256": "776731f9ab7f50939d845fd8db9f32d183df1ab1cfc171a83db75d06cb977e6b"
+  },
+  "provider": {
+    "id": "stub",
+    "protocol": "stub",
+    "base_url": "local://stub"
+  },
+  "model": {
+    "id": "stub-1",
+    "version_reported": "stub-1",
+    "source": "response.model"
+  },
+  "steps": [
+    {
+      "n": 1,
+      "tool": "solve_ldo_stability",
+      "args": {
+        "part": "C2867572",
+        "vin": 5,
+        "iout": 0.5,
+        "ta": 25,
+        "cout_part": "C15850",
+        "esr_freq": 1
+      },
+      "exit": 0,
+      "result_sha256": "bf70870fea5dc8154344bf5f2cccb2adae7f1ca9983338959c4a78d7e77cb76d",
+      "ms": 132
+    }
+  ],
+  "artifacts": [],
+  "verdict": {
+    "status": "pass",
+    "criteria": [
+      "✓ exit == 0",
+      "✓ topology: ldo_stability == ldo_stability",
+      "✓ stability: not_evaluated == not_evaluated",
+      "✓ esr_status: not_evaluated == not_evaluated",
+      "✓ esr_ohm: null == null"
+    ],
+    "reasons": []
+  },
+  "response": {
+    "excerpt": "已调用 solve_ldo_stability；稳定性与 ESR 窗口结论见工具返回，缺数据处标记为不可评估。",
+    "sha256": "f4ca3f4801959b6fc06086a8be850a140abd8559581290d7f3f2209810a3e714"
+  },
+  "usage": {
+    "prompt_tokens": 510,
+    "completion_tokens": 54,
+    "reported": true
+  },
+  "trace_version": "0.16.1",
+  "started_at": "2026-12-13T04:26:42Z"
+}

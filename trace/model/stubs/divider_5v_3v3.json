@@ -1,0 +1,35 @@
+{
+  "schema": "trace.stub/1",
+  "note": "E1 回放：只调一次 solve_divider（R1 绑真实料），然后结束。",
+  "model": "stub-1",
+  "responses": [
+    {
+      "model": "stub-1",
+      "finish_reason": "tool_calls",
+      "usage": {"prompt_tokens": 190, "completion_tokens": 26},
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_div_1",
+            "type": "function",
+            "function": {
+              "name": "solve_divider",
+              "arguments": "{\"vin\": 5, \"vout\": 3.3, \"i_ma\": 0.5, \"r1_part\": \"C23162\"}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "model": "stub-1",
+      "finish_reason": "stop",
+      "usage": {"prompt_tokens": 280, "completion_tokens": 20},
+      "message": {
+        "role": "assistant",
+        "content": "已调用 solve_divider；实际 Vout、误差与绑定料号见工具返回的结构化结果。"
+      }
+    }
+  ]
+}

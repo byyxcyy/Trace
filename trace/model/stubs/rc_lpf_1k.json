@@ -1,0 +1,35 @@
+{
+  "schema": "trace.stub/1",
+  "note": "E1 回放：只调一次 solve_rc_lpf，然后结束。不是厂商响应，不进矩阵。",
+  "model": "stub-1",
+  "responses": [
+    {
+      "model": "stub-1",
+      "finish_reason": "tool_calls",
+      "usage": {"prompt_tokens": 180, "completion_tokens": 24},
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "call_rc_1",
+            "type": "function",
+            "function": {
+              "name": "solve_rc_lpf",
+              "arguments": "{\"fc\": 1000, \"rs\": 100, \"rl\": 1000000}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "model": "stub-1",
+      "finish_reason": "stop",
+      "usage": {"prompt_tokens": 260, "completion_tokens": 20},
+      "message": {
+        "role": "assistant",
+        "content": "已调用 solve_rc_lpf；元件值与判据结论见工具返回的结构化结果，未覆盖项见报告。"
+      }
+    }
+  ]
+}

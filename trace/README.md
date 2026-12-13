@@ -114,6 +114,10 @@ trace/
 ├─ tools/verify_params.py    参数表与 EasyEDA 库记录逐项核对
 ├─ tools/panel_smoke.js      面板渲染冒烟（Node + 最小 DOM 垫片，无浏览器）
 ├─ tools/snapshot_cli.py     批 A 基线快照：默认检查，--apply 重写（service/tests/snapshots/）
+├─ model/                    批 E · E1：模型用例与运行记录（不是 provider；不含 key）
+│  ├─ cases/*.json           trace.case/1：3 条只读用例（RC / 分压 / LDO，不联网）
+│  ├─ stubs/*.json           trace.stub/1：本地回放响应（不联网；不进矩阵）
+│  └─ runs/stub/*.json       trace.run/1：跑过的证据（提交进 git，不落 out/）
 ├─ data/
 │  ├─ topologies/*.json      拓扑契约：端口/变量/模型/有效域/已知问题/成熟度
 │  ├─ params/params.json     参数表：24 个常用料，值/条件/容差/分布/来源/日期/偏压曲线 11/11 + ESR 11/11
@@ -142,10 +146,12 @@ trace/
 │  ├─ margins.py             余量榜：判据 → 归一化余量 + 每判据的警戒阈值
 │  ├─ panel.py               面板状态：求解+扫频+MC+余量+候选+溯源（复用 CLI 编排）
 │  ├─ mcp.py                 MCP stdio 服务：工具 schema 由拓扑声明生成，只转发 CLI --json
+│  ├─ case.py                批 E·E1：trace.case/1 用例校验 + 语义 sha256
+│  ├─ runner.py              批 E·E1：stub 运行器 + trace.run/1 记录（真机传输是 E2）
 │  ├─ eext.py                打包 .eext：面板内联（同源）、版本注入、只读白名单、确定性 zip
-│  └─ cli.py                 solve / simulate / xcheck / layout / deck / params / reconcile / mcp / panel / eext / doctor / serve
+│  └─ cli.py                 solve / simulate / xcheck / layout / deck / params / reconcile / mcp / model / run / panel / eext / doctor / serve
 ├─ panel/                    面板前端（无构建步骤：index.html + panel.js + panel.css）
-└─ service/tests/            回归测试（561 个；无 ngspice/node/EDA 时相关集成测试自动跳过）
+└─ service/tests/            回归测试（656 个；无 ngspice/node/EDA 时相关集成测试自动跳过）
 ```
 
 ## 命令
@@ -227,6 +233,16 @@ curl -s -X POST localhost:8765/solve -d '{"topo":"rc_lpf","fc":"1k","rs":"1k","r
 
 # 打包 .eext（v0.9）：面板前端内联成同源页面；确定性的字节，版本从 __version__ 注入
 bin/trace mcp --list                  # MCP 工具清单（schema 由拓扑声明生成）
+
+# 批 E·E1：provider 配置体检（离线；key 只从环境变量读）
+bin/trace model list
+bin/trace model check deepseek         # 没 export 时 exit 3，只点名变量名
+
+# 批 E·E1：按 case 跑一次（--stub 本地回放，不联网）；记录落到 model/runs/<provider>/
+bin/trace run --case model/cases/rc_lpf_1k.json \
+    --stub model/stubs/rc_lpf_1k.json
+bin/trace run --case model/cases/rc_lpf_1k.json \
+    --provider deepseek --model deepseek-chat --dry-run   # 只看要发的请求
 bin/trace mcp                         # MCP stdio 服务（供 Claude/Codex/DSH 等客户端连接）
 bin/trace eext                        # dist/trace-panel-0.16.1.eext + sha256
 ./tools/make_release.sh               # 构建并复制到 releases/（含 SHA256SUMS）
@@ -350,6 +366,41 @@ bin\trace.cmd layout --topo rc_lpf --fc 1.45k --rs 100 --rl 1M ^
   真机补验清单在 `aiPcb设计/07-实施记录-v0.1.md` 的 v0.16 第 5 步末尾；
   **按下不表**（2026-12-11）：框架目前只在开发环境跑通，等主流程跑通后再验，
   验过才改"已验证"。
+
+## 模型接入（批 E · E1：case + stub + record，不联网）
+
+E1 把「选 provider → 调工具 → 落 record」先钉在**不联网**的闭环里：本地 stub 按固定
+顺序返回 `tool_calls`，运行器把每一步落成真实的
+`python -m tracelab.cli <cmd> --json` 子进程，再写 `trace.run/1` 记录。
+**真机 HTTP 传输是 E2**——现在没有 `--stub` 会直接报"E2 才接"，不会偷偷发请求。
+
+```bash
+# 三条只读用例：算 / 判 / 查（rc_lpf / divider / ldo）
+bin/trace run --case model/cases/rc_lpf_1k.json \
+    --stub model/stubs/rc_lpf_1k.json
+bin/trace run --case model/cases/divider_5v_3v3.json \
+    --stub model/stubs/divider_5v_3v3.json
+bin/trace run --case model/cases/ldo_windows.json \
+    --stub model/stubs/ldo_windows.json
+
+# 发请求前的预览（脱敏、不联网、不写 record）
+bin/trace run --case model/cases/rc_lpf_1k.json \
+    --provider deepseek --model deepseek-chat --dry-run
+```
+
+- **case**（`trace.case/1`）：`prompt` 告诉模型做什么，`expect` 只钉确定性产物
+  （目标工具的最后一次调用的退出码、返回字段、报告小节）；`case.sha256` 是
+  "同一组样例"的锚，缩进/键序/显式默认值都不改变它；
+- **stub**（`trace.stub/1`）：固定响应回放，不联网、不读环境变量；`stub` 不在
+  `data/models.json` 里，也不是矩阵里的"一家"；
+- **record**（`trace.run/1`）：`model/runs/<provider>/*.json`，提交进 git；
+  不含 key、不含完整响应（只留 ≤2k excerpt + sha256），拒绝落到 `out/`；
+- **判据**：没有调用任何工具 = `skip`（不可评估，exit 0），不是 `fail`；
+  `layout_*` 的 `apply=true` 需要 case 显式 `allow_write=true`，否则那一步记为
+  `refused`，不会静默写画布。
+
+退出码：`0` 通过或 skip、`2` 判据不过/用例非法、`3` 环境或协议错。字段、matcher、
+记录形状与"两条不能松的口子"见 [model/README.md](model/README.md)。
 
 ## 已实现的判据（不是建议，是会报错的）
 
@@ -509,6 +560,10 @@ eext/                       ── bin/trace eext ──>  dist/trace-panel-<版
 - [x] v0.16.1 欠账批：LDO 落图自动 destagger（标记 3 → 0）、CIN 容值按手册 NOM 判 warn、
   EN 接法（`--en-mode vin|ext`）、MCP stdio 服务（`trace mcp`，schema 由声明生成）、
   100nF 缺曲线料换成同规格 Samsung C1591（曲线 11/11）；561 个测试通过
+- [x] v0.18 批 E（进行中，版本仍 0.16.1）：E0a provider 注册表 + `trace model list/show/check`；
+  E1 `trace.case/1` + 三条只读用例 + 本地 stub + `trace.run/1` 记录（`model/runs/stub/`）；
+  656 个测试通过。余下 E0b（`doctor --json` 的 `model`）、E2（单家真机）、
+  E3（矩阵）、E4（文档收口 → 0.18.0）
 - [ ] 画布事件联动（`eda.pcb_Event` / 编辑事件 → 面板重算）
 - [ ] 导线级路由（当前用网络标签连接）；多页落图
 - [ ] `easyeda sch netlist --type spice` 真实导出接入（宿主修复前用画布 deck 替代）

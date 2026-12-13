@@ -1,0 +1,21 @@
+{
+  "schema": "trace.case/1",
+  "name": "divider_5v_3v3",
+  "note": "分压 + 真实料绑定：R1 绑 C23162（4.7kΩ ±1%），R2 按声明默认的 E96 反解（9.09kΩ）。输出误差按 ±1% 判。",
+  "prompt": "用 5V 分压得到 3.3V，分压支路电流取 0.5mA；R1 绑定真实料 C23162（4.7kΩ ±1%），R2 按 E96 系列反解。用 solve_divider 工具求解（vin=5, vout=3.3, i_ma=0.5, r1_part=C23162），报告实际 Vout、误差与所用料号。",
+  "allow_write": false,
+  "max_steps": 8,
+  "timeout_s": 120,
+  "expect": {
+    "exit": 0,
+    "tool": "solve_divider",
+    "json": {
+      "topology": {"eq": "divider"},
+      "feasibility": {"eq": "ok"},
+      "vout_error_pct": {"min": -1, "max": 1},
+      "R1_human": {"eq": "4.7kΩ"},
+      "R2_human": {"eq": "9.09kΩ"},
+      "parts.0.lcsc": {"eq": "C23162"}
+    }
+  }
+}

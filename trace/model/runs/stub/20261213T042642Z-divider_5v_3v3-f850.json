@@ -1,0 +1,59 @@
+{
+  "schema": "trace.run/1",
+  "run_id": "20261213T042642Z-divider_5v_3v3-f850",
+  "case": {
+    "name": "divider_5v_3v3",
+    "file": "model/cases/divider_5v_3v3.json",
+    "sha256": "bad9b2b94de03e8717530082ec2bbb8933e4d444cc37e220f77d996a2db004c2"
+  },
+  "provider": {
+    "id": "stub",
+    "protocol": "stub",
+    "base_url": "local://stub"
+  },
+  "model": {
+    "id": "stub-1",
+    "version_reported": "stub-1",
+    "source": "response.model"
+  },
+  "steps": [
+    {
+      "n": 1,
+      "tool": "solve_divider",
+      "args": {
+        "vin": 5,
+        "vout": 3.3,
+        "i_ma": 0.5,
+        "r1_part": "C23162"
+      },
+      "exit": 0,
+      "result_sha256": "fffc5fdb82c5d90f6aeac820e11f06af753ea2d11f7d84fdd4481f8f2ce33090",
+      "ms": 131
+    }
+  ],
+  "artifacts": [],
+  "verdict": {
+    "status": "pass",
+    "criteria": [
+      "✓ exit == 0",
+      "✓ topology: divider == divider",
+      "✓ feasibility: ok == ok",
+      "✓ vout_error_pct: -0.125255 ≥ -1；-0.125255 ≤ 1",
+      "✓ R1_human: 4.7kΩ == 4.7kΩ",
+      "✓ R2_human: 9.09kΩ == 9.09kΩ",
+      "✓ parts.0.lcsc: C23162 == C23162"
+    ],
+    "reasons": []
+  },
+  "response": {
+    "excerpt": "已调用 solve_divider；实际 Vout、误差与绑定料号见工具返回的结构化结果。",
+    "sha256": "1f1b9bb820213df72f6930b08b5f5209918f26a314b5e7610f623317279fb6b7"
+  },
+  "usage": {
+    "prompt_tokens": 470,
+    "completion_tokens": 46,
+    "reported": true
+  },
+  "trace_version": "0.16.1",
+  "started_at": "2026-12-13T04:26:42Z"
+}
