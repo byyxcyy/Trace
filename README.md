@@ -52,8 +52,8 @@
 完整表、两个 `.eext` 的区别与新用户走查见 [trace/README.md 的安装节](trace/README.md)。
 
 ```bash
-git clone https://github.com/byyxcyy/AiPCB-.git AiPCB
-cd AiPCB/trace
+git clone https://github.com/byyxcyy/Trace.git Trace
+cd Trace/trace
 ./bin/trace doctor                  # ✓ 计算/仿真；⚠ 画布 = 还没装 easyeda-agent
 ./install.sh --dry-run              # 可选：把 skill 装进 claude / codex / dsh（零写入预览）
 ```

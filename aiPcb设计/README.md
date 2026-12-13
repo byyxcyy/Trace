@@ -166,7 +166,7 @@ C14663（YAGEO，无结构化源）已换成同规格 Samsung C1591，见 [04](0
 最小路径只有三步：拿仓库 → `doctor` → 空页 `layout --apply`。下面按顺序能全部复现。
 
 ```bash
-git clone https://github.com/byyxcyy/AiPCB-.git AiPCB && cd AiPCB/trace
+git clone https://github.com/byyxcyy/Trace.git Trace && cd Trace/trace
 ./install.sh --dry-run                   # 安装器预览：将写哪些 skill 目录 + 还剩哪些人工步骤
 ./bin/trace doctor                       # 人类可读体检（Windows：bin\trace.cmd doctor）
 ./bin/trace doctor --json | python3 -m json.tool   # 机读版（skill/安装器用它定位）

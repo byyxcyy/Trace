@@ -35,8 +35,8 @@ easyeda-agent 的**画布桥**，没有它 `layout --apply` / `reconcile` 直接
 ### 第一步：拿到仓库，算一张 RC 低通（不需要 EasyEDA）
 
 ```bash
-git clone https://github.com/byyxcyy/AiPCB-.git AiPCB
-cd AiPCB/trace
+git clone https://github.com/byyxcyy/Trace.git Trace
+cd Trace/trace
 ./bin/trace doctor                 # ✓ 计算/仿真；⚠ 画布 = 还没装 easyeda-agent
 ./bin/trace solve --topo rc_lpf --fc 1k --rs 100 --rl 1M
 ```
