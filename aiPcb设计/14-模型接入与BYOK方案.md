@@ -122,7 +122,7 @@ trace run --case model/cases/rc_lpf_1k.json --provider deepseek --model deepseek
 ```
 
 - **不含 key**（任何形态）；不含完整响应，只留摘要 + hash；
-- `case.sha256` 是矩阵可比性的锚：**同一组样例**意味着同一个 hash（赛事计数口径）；
+- `case.sha256` 是矩阵可比性的锚：**同一组样例**意味着同一个 hash（跨厂商计数口径）；
 - 记录落在 `model/runs/<provider>/` 并**提交进 git**——`out/` 被忽略，证据不能放那儿。
 - 记录是"跑过"的证据，不是"能跑"的承诺：README 里引用记录时给文件路径。
 
@@ -152,7 +152,7 @@ trace run --case model/cases/rc_lpf_1k.json --provider deepseek --model deepseek
 | `divider_5v_3v3` | 分压 + 真实料绑定 | 输出落在 E24 组合上；`ratio_err` ≤1% |
 | `ldo_windows` | 查表 + 窗口判据 + 不可评估路径 | 缺曲线时应报 `not_evaluated`，**不许编数字** |
 
-这三条同时是赛事要求的"至少 3 个可运行测试案例"——一份素材，两处用途。
+这三条同时充当回归用例与跨厂商兼容性样例——一份素材，两处用途。
 
 ## 7. 兼容性矩阵（`trace model matrix`）
 
@@ -162,7 +162,7 @@ trace model matrix --cases model/cases --providers all [--out model/runs]
 
 - 对 `cases × providers` 逐个跑 `trace run`（可用 `--only` 过滤），汇总成
   `matrix-<UTC>.md` + `.json`；
-- **计数口径照赛事**：同一 `trace_version` + 同一组 `case.sha256`，一家厂商只计一次；
+- **计数口径**：同一 `trace_version` + 同一组 `case.sha256`，一家厂商只计一次；
 - skip（不支持 tools / 401 / 超时）单列，不进通过数、不算失败；
 - md 表头固定：`provider | model | case | verdict | 关键产物 | 记录路径`。
 
@@ -179,15 +179,15 @@ trace model matrix --cases model/cases --providers all [--out model/runs]
 **验收总目标**：一个没配过模型的人，`export TRACE_KEY_X=…` + 一条 `trace run` 命令，
 能在 2 分钟内拿到一份 record，并知道"这次是哪家哪个模型、调了哪些工具、判据过没过"。
 
-## 9. 与赛事提交的对应
+## 9. 可复现证据的对应
 
-| 赛事要求 | 本方案对应的东西 |
+| 证据要求 | 本方案对应的东西 |
 |---|---|
-| 至少 3 个可运行测试案例 | §6 的 `model/cases/*.json`（含运行命令与预期结果） |
+| 至少 3 个可运行的样例 | §6 的 `model/cases/*.json`（含运行命令与预期结果） |
 | 使用模型须可复现运行记录 | §5 的 `model/runs/<provider>/*.json` |
 | 注明模型名称及版本 | record 的 `model.id` + `version_reported` |
 | 同一作品版本 + 同一组样例验证不同厂商 | §7 的矩阵，锚是 `trace_version` + `case.sha256` |
-| 兼容性加分（一家只计一次） | §7 的计数口径 |
+| 一家只计一次（防刷数） | §7 的计数口径 |
 
 ## 10. 非目标
 
