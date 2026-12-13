@@ -170,7 +170,7 @@ trace model matrix --cases model/cases --providers all [--out model/runs]
 
 | 步 | 做什么 | 验收 | 失败怎么办 |
 |---|---|---|---|
-| E0 | **注册表 + `trace model list/show/check`**：读 `data/models.json`，`check` 默认离线只查配置，`--probe` 才发一次 `GET /models` | 无 key 时 `check` exit 3 且点名 **env 变量名**（不点名值）；`doctor --json` 增 `model{configured,provider,source}` 且**人类输出逐字不变**；哨兵 key 在 list/show/check/doctor/日志全链路 grep 不到 | 若发现要动人类输出 → 停，只加 JSON 字段（与 v0.16 第 1 步同一约束） |
+| E0 | **注册表 + `trace model list/show/check`**：读 `data/models.json`，`check` 默认离线只查配置，`--probe` 才发一次 `GET /models` | 无 key 时 `check` exit 3 且点名 **env 变量名**（不点名值）；`doctor --json` 增 `model{configured,provider,source}` 且**人类输出逐字不变**；新增字段会让 38 条快照变化，按新输出重取一次并**逐条 review**（只允许多出 `model` 一节）；哨兵 key 在 list/show/check/doctor/日志全链路 grep 不到 | 若发现要动人类输出 → 停，只加 JSON 字段（与 v0.16 第 1 步同一约束） |
 | E1 | **case 格式 + 三条用例 + record 写入**（先不联网：本地 stub provider） | stub 返回固定 `tool_calls`，record 逐字段断言；`case.sha256` 稳定；record 里 grep 不到哨兵 key；`out/` 之外落盘 | 若 record 想存完整响应 → 改存 excerpt + hash，别把上下文灌进仓库 |
 | E2 | **运行器真机闭环（1 家）**：`--dry-run` → 真跑 → record | 同一 case 连跑 3 次：确定性产物（元件值/判据/报告 hash）**逐次一致**；工具序列可不同但 `verdict` 一致 | 三次不一致就说明判据钉错了对象 → 把判据收窄到确定性产物 |
 | E3 | **矩阵 + 报告**（2 家起，逐步扩） | `matrix.md` 生成；skip 与 fail 分列；同版本 + 同 case 集合才计数 | 某家协议不通 → 记 skip + reason，不删行 |
