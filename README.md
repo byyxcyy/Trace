@@ -41,9 +41,9 @@
   `inputs`/`outputs`/`parts`/`circuit`/`capabilities`，9 项能力与适配器逐项核对；CLI 与面板
   尚未由声明生成（A4/B1），38 条 CLI 快照仍逐字不变
 - **测试**：561 个；`./tools/panel_smoke.js` 做无浏览器渲染回归
-- **下一步（v0.18 批 E，未开工）**：BYOK 模型接入——provider 注册表 + `trace run` 运行器 +
-  `trace.run/1` 记录 + 兼容性矩阵；key 只从环境变量读、永不落盘/回显
-  （[方案 14](aiPcb设计/14-模型接入与BYOK方案.md)、ADR-045/046）
+- **下一步（v0.18 / v0.18.1，未开工）**：批 E BYOK 模型接入——provider 注册表 + `trace run` +
+  `trace.run/1` 记录 + 兼容性矩阵（[14](aiPcb设计/14-模型接入与BYOK方案.md)、ADR-045/046）；
+  批 G 库扩展契约——外部目录发现 + 作者指南 + 去硬编码（[16](aiPcb设计/16-库扩展方案.md)、ADR-049）
 
 ## 安装（从零开始，30 分钟内落到画布）
 
