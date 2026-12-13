@@ -12,7 +12,7 @@ import math
 import sys
 from pathlib import Path
 
-from . import (__version__, binding, canvas, design, kernel, netlist,
+from . import (__version__, binding, canvas, design, kernel, model, netlist,
                playbook, reconcile, report, simulate, spice, units, xcheck)
 from .chips import ChipError, ChipTable, LdoTable
 from .params import DATA_ROOT, ParamError, ParamTable
@@ -295,6 +295,57 @@ def doctor_report(checks: list[dict]) -> dict:
         "checks": [{k: c[k] for k in ("id", "label", "status", "display")}
                    for c in checks],
     }
+
+
+def cmd_model(args: argparse.Namespace) -> int:
+    """模型 provider 的离线体检：只查配置，不联网、不回显密钥（ADR-045）。"""
+    if args.model_cmd == "list":
+        rows = model.list_checks()
+        width = max(len(r["id"]) for r in rows)
+        for r in rows:
+            mark = "✓" if r["configured"] else "·"
+            print(f"{mark} {r['id']:<{width}}  {r['name']}  {r['base_url']}")
+        missing = [r for r in rows if not r["configured"]]
+        if missing:
+            print()
+            print("未配置（key 只从环境变量读，不写文件）：")
+            for r in missing:
+                print(f"  {r['id']}: export {r['key_env'][0]}=…")
+        return 0
+
+    if args.model_cmd == "show":
+        r = model.check(args.provider)
+        print(f"id        {r['id']}")
+        print(f"name      {r['name']}")
+        print(f"protocol  {r['protocol']}")
+        print(f"base_url  {r['base_url']}")
+        print(f"key_env   {', '.join(r['key_env'])}（或 {model.KEY_OVERRIDE}）")
+        print(f"configured {'yes' if r['configured'] else 'no'}"
+              + (f"（{r['source']}）" if r["source"] else ""))
+        if r["note"]:
+            print(f"note      {r['note']}")
+        return 0
+
+    if args.provider:
+        r = model.check(args.provider)
+        if args.json:
+            _dump(r)
+        elif r["configured"]:
+            print(f"✓ {r['id']}  已配置（来源 {r['source']}）  {r['base_url']}")
+        else:
+            print(f"✗ {r['id']}  未配置：export {r['key_env'][0]}=…（或 {model.KEY_OVERRIDE}）",
+                  file=sys.stderr)
+        return 0 if r["configured"] else 3
+
+    rows = model.list_checks()
+    if args.json:
+        _dump({"schema": "trace.model.check/1", "providers": rows,
+               "configured": [r["id"] for r in rows if r["configured"]]})
+        return 0
+    for r in rows:
+        mark = "✓" if r["configured"] else "✗"
+        print(f"{mark} {r['id']}  {r['name']}  {r['base_url']}")
+    return 0
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -1406,6 +1457,16 @@ def build_parser() -> argparse.ArgumentParser:
                     help="机读输出（同一份 checks 渲染两遍；缺项给 null + reason）")
     pd.set_defaults(func=cmd_doctor)
 
+    pm = sub.add_parser("model", help="模型 provider：列表 / 查看 / 离线体检（不联网）")
+    pms = pm.add_subparsers(dest="model_cmd", required=True)
+    pms.add_parser("list", help="列出注册表里的 provider 与配置状态")
+    psh = pms.add_parser("show", help="看一个 provider 的配置（不含密钥）")
+    psh.add_argument("provider")
+    pch = pms.add_parser("check", help="离线体检：provider 是否存在、key 是否配置")
+    pch.add_argument("provider", nargs="?", default=None)
+    pch.add_argument("--json", action="store_true")
+    pm.set_defaults(func=cmd_model)
+
     for name, help_text in (("solve", "给定指标反解元件值"),
                             ("simulate", "AC 扫频 + 容差包络 + Monte Carlo"),
                             ("xcheck", "解析法 vs ngspice 对拍（阶段 2）"),
@@ -1592,6 +1653,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     try:
         return args.func(args)
+    except model.ModelError as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 2
     except ParamError as exc:
         print(f"✗ 参数表错误: {exc}", file=sys.stderr)
         return 2

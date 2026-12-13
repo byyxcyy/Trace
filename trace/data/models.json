@@ -1,0 +1,62 @@
+{
+  "schema": "trace.providers/1",
+  "note": "provider 注册表：v1 只支持 OpenAI 兼容的 /chat/completions。model id 不白名单，由 --model 透传。key 只从 key_env 声明的环境变量读，永不落盘、不回显（ADR-045）。",
+  "providers": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "protocol": "openai-chat",
+      "base_url": "https://api.deepseek.com/v1",
+      "key_env": ["TRACE_KEY_DEEPSEEK"],
+      "note": "model 示例 deepseek-chat"
+    },
+    {
+      "id": "qwen",
+      "name": "阿里云通义千问（DashScope 兼容模式）",
+      "protocol": "openai-chat",
+      "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "key_env": ["TRACE_KEY_QWEN"],
+      "note": "model 示例 qwen-plus"
+    },
+    {
+      "id": "glm",
+      "name": "智谱 GLM",
+      "protocol": "openai-chat",
+      "base_url": "https://open.bigmodel.cn/api/paas/v4",
+      "key_env": ["TRACE_KEY_GLM"],
+      "note": "model 示例 glm-4"
+    },
+    {
+      "id": "moonshot",
+      "name": "Moonshot Kimi",
+      "protocol": "openai-chat",
+      "base_url": "https://api.moonshot.cn/v1",
+      "key_env": ["TRACE_KEY_MOONSHOT"],
+      "note": "model 示例 moonshot-v1-8k"
+    },
+    {
+      "id": "doubao",
+      "name": "火山方舟（豆包）",
+      "protocol": "openai-chat",
+      "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+      "key_env": ["TRACE_KEY_DOUBAO"],
+      "note": "model 填方舟的 endpoint id"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax",
+      "protocol": "openai-chat",
+      "base_url": "https://api.minimax.chat/v1",
+      "key_env": ["TRACE_KEY_MINIMAX"],
+      "note": "model 示例 abab6.5s-chat"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "protocol": "openai-chat",
+      "base_url": "https://api.openai.com/v1",
+      "key_env": ["TRACE_KEY_OPENAI"],
+      "note": "model 示例 gpt-4o-mini"
+    }
+  ]
+}
